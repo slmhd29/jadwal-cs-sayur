@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="description" content="Aplikasi absensi dan jadwal shift karyawan (Pagi, Siang, Libur, Izin) dengan rekap otomatis dan notifikasi WhatsApp." />
+  <link rel="manifest" href="manifest.json" />
+  <title>Absensi Shift Karyawan</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-ink: #ffffff;
+      --border: #e2e8f0;
+      --masuk: #dcfce7;
+      --masuk-ink: #166534;
+      --siang: #fef9c3;
+      --siang-ink: #854d0e;
+      --libur: #e2e8f0;
+      --libur-ink: #334155;
+      --izin: #fee2e2;
+      --izin-ink: #991b1b;
+      --wa: #16a34a;
+      --wa-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 36px;
+    }
+    header {
+      background: var(--primary);
+      color: var(--primary-ink);
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: 0.82rem; opacity: .9; }
+    main { max-width: 980px; margin: 14px auto; padding: 0 12px; display: grid; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .stat .label { font-size: 0.78rem; color: var(--muted); }
+    .stat .value { font-size: 1.5rem; font-weight: 700; margin-top: 2px; }
+    .stat .sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    select, input, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+      background: #fff;
+      color: var(--ink);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform .05s ease, opacity .15s ease;
+    }
+    button:active { transform: scale(.98); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-pagi { background: var(--masuk); color: var(--masuk-ink); border-color: #bbf7d0; }
+    .btn-siang { background: var(--siang); color: var(--siang-ink); border-color: #fde047; }
+    .btn-libur { background: var(--libur); color: var(--libur-ink); border-color: #cbd5e1; }
+    .btn-izin { background: var(--izin); color: var(--izin-ink); border-color: #fecaca; }
+    .btn-danger { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .btn-wa {
+      background: var(--wa);
+      color: var(--wa-ink);
+      border-color: #15803d;
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.95rem;
+    }
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (min-width: 640px) {
+      .quick-actions { grid-template-columns: repeat(4, 1fr); }
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.85rem; }
+    th, td { border: 1px solid var(--border); padding: 8px 6px; text-align: center; }
+    th { background: #f1f5f9; position: sticky; top: 0; }
+    td.name, th.name { text-align: left; position: sticky; left: 0; background: #fff; z-index: 2; font-weight: 600; }
+    th.name { background: #f1f5f9; z-index: 3; }
+    .pill {
+      display: inline-block;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .p-Pagi { background: var(--masuk); color: var(--masuk-ink); }
+    .p-Siang { background: var(--siang); color: var(--siang-ink); }
+    .p-Libur { background: var(--libur); color: var(--libur-ink); }
+    .p-Izin { background: var(--izin); color: var(--izin-ink); }
+    .p-Kosong { background: #f8fafc; color: #94a3b8; border: 1px dashed #cbd5e1; }
+    .emp-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f1f5f9; padding: 5px 10px; border-radius: 999px; font-size: 0.84rem;
+    }
+    .chip button { padding: 0 4px; border: none; background: transparent; color: #dc2626; }
+    .note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Absensi Shift Karyawan</h1>
+    <p>Pagi • Siang • Libur • Izin — Siap HP &amp; GitHub Pages</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="controls" style="justify-content: space-between; margin-bottom: 10px;">
+        <div class="controls">
+          <select id="filterPeriod" aria-label="Filter Periode">
+            <option value="week">Minggu Ini (7 Hari)</option>
+            <option value="month" selected>Bulan Ini</option>
+            <option value="all">Semua Tanggal</option>
+          </select>
+          <select id="filterEmployee" aria-label="Filter Karyawan"></select>
+        </div>
+        <div class="controls">
+          <button id="btnExport" type="button">Export CSV</button>
+          <button id="btnReset" class="btn-danger" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Total Masuk</div>
+          <div class="value" id="totalMasuk">0</div>
+          <div class="sub" id="detailMasuk">Pagi: 0 • Siang: 0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total Libur</div>
+          <div class="value" id="totalLibur">0</div>
+          <div class="sub">Hari libur terjadwal</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total Izin</div>
+          <div class="value" id="totalIzin">0</div>
+          <div class="sub">Izin / sakit</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;">Absensi Cepat</h2>
+      <div class="controls">
+        <select id="quickEmp" aria-label="Pilih Karyawan"></select>
+        <input type="date" id="quickDate" aria-label="Pilih Tanggal" />
+        <input type="text" id="quickNote" placeholder="Catatan (opsional)" style="flex:1;min-width:140px;" />
+        <button id="btnAutoFill" class="btn-primary" type="button">Isi Pola Otomatis</button>
+      </div>
+      <div class="quick-actions">
+        <button class="btn-pagi" data-status="Pagi" type="button">Masuk Pagi</button>
+        <button class="btn-siang" data-status="Siang" type="button">Masuk Siang</button>
+        <button class="btn-libur" data-status="Libur" type="button">Libur</button>
+        <button class="btn-izin" data-status="Izin" type="button">Izin</button>
+      </div>
+      <button id="btnSendWA" class="btn-wa" type="button">Kirim Info Absensi via WhatsApp</button>
+      <div class="note" id="lastAction">Tap tombol status untuk mencatat absensi. Tap sel pada tabel untuk memutar status.</div>
+    </section>
+
+    <section class="card">
+      <div class="controls" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin:0;font-size:1rem;">Jadwal &amp; Rekap Matriks</h2>
+        <div class="controls">
+          <input type="month" id="monthPicker" aria-label="Pilih Bulan" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="matrixTable"></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;">Kelola Karyawan</h2>
+      <div class="controls">
+        <input type="text" id="newEmpName" placeholder="Nama karyawan baru..." />
+        <button id="btnAddEmp" class="btn-primary" type="button">Tambah</button>
+      </div>
+      <div class="emp-list" id="empList"></div>
+      <p class="note">Data disimpan otomatis di <code>localStorage</code> browser HP. Untuk sinkronisasi lintas HP, gunakan Export CSV atau hubungkan ke backend/Google Sheets.</p>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "absensi_shift_v2";
+    const WA_NUMBER = "6283830816136";
+    const STATUSES = ["Kosong", "Pagi", "Siang", "Libur", "Izin"];
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const currentMonthStr = () => new Date().toISOString().slice(0, 7);
+
+    function defaultState() {
+      return {
+        employees: ["Firda", "Irma", "Tika", "Diya"],
+        records: {},
+        notes: {}
+      };
+    }
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed };
+      } catch {
+        return defaultState();
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    const filterPeriod = document.getElementById("filterPeriod");
+    const filterEmployee = document.getElementById("filterEmployee");
+    const quickEmp = document.getElementById("quickEmp");
+    const quickDate = document.getElementById("quickDate");
+    const quickNote = document.getElementById("quickNote");
+    const monthPicker = document.getElementById("monthPicker");
+    const matrixTable = document.getElementById("matrixTable");
+    const empList = document.getElementById("empList");
+
+    quickDate.value = todayStr();
+    monthPicker.value = currentMonthStr();
+
+    function getDatesForMonth(ym) {
+      const [y, m] = ym.split("-").map(Number);
+      const count = new Date(y, m, 0).getDate();
+      return Array.from({ length: count }, (_, i) => {
+        const d = String(i + 1).padStart(2, "0");
+        return `${ym}-${d}`;
+      });
+    }
+
+    function setRecord(emp, date, status, note = "") {
+      const key = `${emp}|${date}`;
+      const time = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      if (status === "Kosong") {
+        delete state.records[key];
+      } else {
+        state.records[key] = { status, note, updatedAt: time };
+      }
+      saveState();
+      document.getElementById("lastAction").textContent =
+        `Tersimpan: ${emp} (${date}) → ${status} pukul ${time}${note ? ` — "${note}"` : ""}`;
+      render();
+    }
+
+    function renderSelects() {
+      const prevFilter = filterEmployee.value;
+      filterEmployee.innerHTML = `<option value="ALL">Semua Karyawan</option>` +
+        state.employees.map(e => `<option value="${e}">${e}</option>`).join("");
+      if ([...filterEmployee.options].some(o => o.value === prevFilter)) filterEmployee.value = prevFilter;
+
+      const prevQuick = quickEmp.value;
+      quickEmp.innerHTML = state.employees.map(e => `<option value="${e}">${e}</option>`).join("");
+      if (state.employees.includes(prevQuick)) quickEmp.value = prevQuick;
+    }
+
+    function renderStats() {
+      const dates = getDatesForMonth(monthPicker.value || currentMonthStr());
+      const period = filterPeriod.value;
+      const empFilter = filterEmployee.value;
+
+      let activeDates = dates;
+      if (period === "week") {
+        const base = new Date((quickDate.value || todayStr()) + "T00:00:00");
+        activeDates = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(base);
+          d.setDate(base.getDate() + i);
+          return d.toISOString().slice(0, 10);
+        });
+      } else if (period === "all") {
+        activeDates = [...new Set(Object.keys(state.records).map(k => k.split("|")[1]))].sort();
+      }
+
+      const targets = empFilter === "ALL" ? state.employees : [empFilter];
+      let pagi = 0, siang = 0, libur = 0, izin = 0;
+
+      for (const emp of targets) {
+        for (const date of activeDates) {
+          const rec = state.records[`${emp}|${date}`];
+          if (!rec) continue;
+          if (rec.status === "Pagi") pagi++;
+          else if (rec.status === "Siang") siang++;
+          else if (rec.status === "Libur") libur++;
+          else if (rec.status === "Izin") izin++;
+        }
+      }
+
+      document.getElementById("totalMasuk").textContent = pagi + siang;
+      document.getElementById("detailMasuk").textContent = `Pagi: ${pagi} • Siang: ${siang}`;
+      document.getElementById("totalLibur").textContent = libur;
+      document.getElementById("totalIzin").textContent = izin;
+    }
+
+    function renderMatrix() {
+      const ym = monthPicker.value || currentMonthStr();
+      const dates = getDatesForMonth(ym);
+
+      let thead = `<thead><tr><th class="name">Karyawan</th><th>Masuk</th><th>Libur</th><th>Izin</th>`;
+      for (const d of dates) thead += `<th>${d.slice(8, 10)}</th>`;
+      thead += `</tr></thead>`;
+
+      let tbody = "<tbody>";
+      for (const emp of state.employees) {
+        let masuk = 0, libur = 0, izin = 0;
+        let cells = "";
+        for (const d of dates) {
+          const rec = state.records[`${emp}|${d}`];
+          const st = rec ? rec.status : "Kosong";
+          if (st === "Pagi" || st === "Siang") masuk++;
+          if (st === "Libur") libur++;
+          if (st === "Izin") izin++;
+          const title = rec && rec.note ? `title="${rec.note}"` : "";
+          cells += `<td><span class="pill p-${st}" data-emp="${emp}" data-date="${d}" ${title}>${st === "Kosong" ? "-" : st[0]}</span></td>`;
+        }
+        tbody += `<tr><td class="name">${emp}</td><td>${masuk}</td><td>${libur}</td><td>${izin}</td>${cells}</tr>`;
+      }
+      tbody += "</tbody>";
+      matrixTable.innerHTML = thead + tbody;
+    }
+
+    function renderEmployees() {
+      empList.innerHTML = state.employees.map((emp, idx) =>
+        `<span class="chip">${emp}<button data-del="${idx}" title="Hapus" type="button">×</button></span>`
+      ).join("");
+    }
+
+    function render() {
+      renderSelects();
+      renderStats();
+      renderMatrix();
+      renderEmployees();
+    }
+
+    document.querySelectorAll("[data-status]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!quickEmp.value) return;
+        setRecord(quickEmp.value, quickDate.value || todayStr(), btn.dataset.status, quickNote.value.trim());
+        quickNote.value = "";
+      });
+    });
+
+    document.getElementById("btnSendWA").addEventListener("click", () => {
+      const emp = quickEmp.value;
+      const date = quickDate.value || todayStr();
+      if (!emp) return;
+      const rec = state.records[`${emp}|${date}`];
+      const status = rec ? rec.status : "Belum dipilih";
+      const time = rec && rec.updatedAt ? rec.updatedAt : new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const noteText = (rec && rec.note) || quickNote.value.trim();
+
+      let msg = `Halo, saya *${emp}* menginfokan bahwa saya telah mengisi absensi.
+` +
+                `Tanggal: ${date}
+` +
+                `Status: ${status}
+` +
+                `Waktu: ${time}`;
+      if (noteText) msg += `
+Catatan: ${noteText}`;
+
+      const url = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
+    });
+
+    matrixTable.addEventListener("click", (e) => {
+      const pill = e.target.closest(".pill");
+      if (!pill) return;
+      const { emp, date } = pill.dataset;
+      const cur = state.records[`${emp}|${date}`]?.status || "Kosong";
+      const next = STATUSES[(STATUSES.indexOf(cur) + 1) % STATUSES.length];
+      setRecord(emp, date, next);
+    });
+
+    document.getElementById("btnAutoFill").addEventListener("click", () => {
+      const ym = monthPicker.value || currentMonthStr();
+      const dates = getDatesForMonth(ym);
+      const pattern = ["Pagi", "Pagi", "Pagi", "Siang", "Siang", "Siang", "Libur"];
+      state.employees.forEach((emp, i) => {
+        dates.forEach((date, dayIdx) => {
+          const st = pattern[(dayIdx + i * 2) % pattern.length];
+          state.records[`${emp}|${date}`] = { status: st, note: "Pola otomatis", updatedAt: "auto" };
+        });
+      });
+      saveState();
+      render();
+    });
+
+    document.getElementById("btnAddEmp").addEventListener("click", () => {
+      const input = document.getElementById("newEmpName");
+      const name = input.value.trim();
+      if (!name || state.employees.includes(name)) return;
+      state.employees.push(name);
+      input.value = "";
+      saveState();
+      render();
+    });
+
+    empList.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.del);
+      state.employees.splice(idx, 1);
+      saveState();
+      render();
+    });
+
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const ym = monthPicker.value || currentMonthStr();
+      const dates = getDatesForMonth(ym);
+      const rows = [["Karyawan", "Total Masuk", "Total Libur", "Total Izin", ...dates]];
+      for (const emp of state.employees) {
+        let masuk = 0, libur = 0, izin = 0;
+        const vals = dates.map(d => {
+          const st = state.records[`${emp}|${d}`]?.status || "";
+          if (st === "Pagi" || st === "Siang") masuk++;
+          if (st === "Libur") libur++;
+          if (st === "Izin") izin++;
+          return st;
+        });
+        rows.push([emp, masuk, libur, izin, ...vals]);
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("
+");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `absensi-shift-${ym}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      if (!confirm("Hapus semua data absensi tersimpan di browser ini?")) return;
+      state = defaultState();
+      saveState();
+      render();
+    });
+
+    [filterPeriod, filterEmployee, monthPicker].forEach(el => el.addEventListener("change", render));
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+
+    render();
+  </script>
+</body>
+</html>
